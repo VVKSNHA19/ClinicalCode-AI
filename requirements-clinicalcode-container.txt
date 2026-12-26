@@ -1,0 +1,8 @@
+-r requirements-clinicalcode-app.txt
+transformers>=4.40,<5
+pandas>=2,<3
+numpy>=1.26,<3
+scikit-learn>=1.4,<2
+safetensors>=0.4,<1
+matplotlib>=3.8,<4
+seaborn>=0.13,<1

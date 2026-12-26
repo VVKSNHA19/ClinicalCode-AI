@@ -1,0 +1,53 @@
+name: clinicalcode-ai
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: clinicalcode
+      POSTGRES_PASSWORD: ${CC_DB_PASSWORD:?Set CC_DB_PASSWORD in PowerShell first}
+      POSTGRES_DB: clinicalcode
+    volumes:
+      - clinicalcode_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinicalcode -d clinicalcode"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  api:
+    build:
+      context: .
+      dockerfile: clinicalcode.Dockerfile
+    environment:
+      CC_DATABASE_URL: postgresql://clinicalcode:${CC_DB_PASSWORD:?Set CC_DB_PASSWORD}@db:5432/clinicalcode
+    volumes:
+      - ./app:/workspace/app:ro
+      - ./configs:/workspace/configs:ro
+      - ./models:/workspace/models:ro
+      - ./artifacts/research:/workspace/artifacts/research:ro
+      - ./data/processed:/workspace/data/processed:ro
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/health',timeout=10)"]
+      interval: 10s
+      timeout: 12s
+      retries: 15
+  dashboard:
+    build:
+      context: .
+      dockerfile: clinicalcode.Dockerfile
+    command: ["python","-m","streamlit","run","dashboard/clinicalcode_dashboard.py","--server.address=0.0.0.0","--server.port=8502","--server.headless=true","--browser.gatherUsageStats=false"]
+    environment:
+      CC_API_URL: http://api:8001
+    volumes:
+      - ./dashboard:/workspace/dashboard:ro
+    ports:
+      - "127.0.0.1:8502:8502"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  clinicalcode_pg_data:
